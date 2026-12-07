@@ -232,6 +232,10 @@ async function receiveSound(data) {
   let sound;
   let generation = muteGeneration;
   try {
+    if (game.audio.locked) {
+      await game.audio.unlock;
+      if (generation !== muteGeneration || game.settings.get(MODULE_ID, "muteSounds")) return;
+    }
     sound = game.audio.create({ src: data.src, context: game.audio.interface, singleton: false });
     activeSounds.add(sound);
     sound.addEventListener("end", () => activeSounds.delete(sound), { once: true });
@@ -258,10 +262,10 @@ function hasResult(message, trigger) {
   }));
 }
 
-function isPrivateRoll(message, rollMode) {
+function isPrivateRoll(message, messageMode) {
   if (message.blind || message.flags["midi-qol"]?.obscureRoll) return true;
-  if (rollMode === CONST.DICE_ROLL_MODES.SELF) return false;
-  if (rollMode === CONST.DICE_ROLL_MODES.PRIVATE) return true;
+  if (messageMode === "self") return false;
+  if (messageMode === "gm" || messageMode === "blind") return true;
   return message.whisper.length > 0 && message.whisper.every(id => game.users.get(id)?.isGM);
 }
 
@@ -276,9 +280,9 @@ async function broadcastSound(src, volume) {
   }
 }
 
-async function playForMessage(message, rollMode) {
+async function playForMessage(message, messageMode) {
   if (message.author?.id !== game.user.id || !message.rolls.length) return;
-  let privateRoll = isPrivateRoll(message, rollMode);
+  let privateRoll = isPrivateRoll(message, messageMode);
   if (privateRoll && game.settings.get(MODULE_ID, "mutePrivateRolls")) return;
   let replacement = privateRoll ? game.settings.get(MODULE_ID, "privateRollSound").trim() : "";
   if (!replacement && !message.isContentVisible) return;
@@ -307,12 +311,12 @@ async function playForMessage(message, rollMode) {
 
 Hooks.on("createChatMessage", (message, options, userId) => {
   if (userId !== game.user.id) return;
-  observedMessages.set(message, options.rollMode);
-  return playForMessage(message, options.rollMode);
+  observedMessages.set(message, options.messageMode);
+  return playForMessage(message, options.messageMode);
 });
 
 Hooks.on("updateChatMessage", (message, changes, options, userId) => {
   if (userId !== game.user.id || !observedMessages.has(message)) return;
   if (!Object.hasOwn(changes, "rolls")) return;
-  return playForMessage(message, options.rollMode ?? observedMessages.get(message));
+  return playForMessage(message, options.messageMode ?? observedMessages.get(message));
 });

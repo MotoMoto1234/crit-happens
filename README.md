@@ -1,7 +1,7 @@
 # Crit Happens
 
-[![Crit Happens 1.5.0](https://img.shields.io/badge/Crit%20Happens-1.5.0-435D8C?style=for-the-badge)](https://github.com/MotoMoto1234/crit-happens/releases/tag/v1.5.0)
-[![Foundry VTT 13.351](https://img.shields.io/badge/Foundry%20VTT-13.351-287D3C?style=for-the-badge&logo=foundryvirtualtabletop&logoColor=white)](#compatibility)
+[![Crit Happens 2.0.0](https://img.shields.io/badge/Crit%20Happens-2.0.0-435D8C?style=for-the-badge)](https://github.com/MotoMoto1234/crit-happens/releases/tag/v2.0.0)
+[![Foundry VTT 14.371](https://img.shields.io/badge/Foundry%20VTT-14.371-287D3C?style=for-the-badge&logo=foundryvirtualtabletop&logoColor=white)](#compatibility)
 
 [![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/motomoto0295)
 
@@ -13,9 +13,9 @@ Crit Happens plays player or character sounds for a natural 1 or 20 on a d20 and
 
 ## Compatibility
 
-Works with Foundry VTT v13 and was checked against the 13.351 source. It works across game systems and requires no other modules. Detection of obscured rolls uses the card flag from Midi-QOL, checked against 13.0.74.
+Requires Foundry VTT 14.371 or later in the V14 series. Dice detection uses core chat messages and requires no other modules. Detection of obscured rolls uses the card flag from Midi-QOL, checked against 14.7.2.
 
-Per-character sound editing supports the standard D&D 5e 5.2.5 PC and NPC sheets and the optional Tidy 5e Sheets 12.5.5 integration.
+Per-character sound editing supports the standard D&D 5e 6.1.2 PC and NPC sheets and the optional Tidy 5e Sheets 15.1.0 integration.
 
 ## Installation
 
@@ -61,7 +61,9 @@ For each result, an owner can choose **Use player setting**, **Custom sound**, o
 
 ## Validation
 
-Core settings, chat hooks, and sheet APIs were checked against the supplied source. Automated tests cover Actor sound selection, sheet controls and permissions, private rolls, roll updates, and multiple clients receiving one broadcast. Live Foundry sheet and audio testing is still required.
+Tested in a Foundry 14.371 world running D&D 5e 6.1.2. Browser checks covered natural 1, 20, and 100 sounds, GM and blind rolls, self rolls updated after creation, duplicate suppression, and audio queued before the first user interaction. A GM and a player verified one playback per listener and continued broadcasting from a muted client.
+
+The standard character sheet saved an Actor sound profile. Tidy 5e Sheets 15.1.0 opened the sound editor from both character and NPC sheets. The Midi-QOL 14.7.2 obscured-roll flag was checked against its source and exercised on a test chat message.
 
 ## License
 

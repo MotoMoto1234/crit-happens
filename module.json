@@ -2,15 +2,15 @@
   "id": "crit-happens",
   "title": "Crit Happens",
   "description": "Broadcast sounds for a natural 1 or 20 on a d20 and 100 on a d100, with optional Actor sound profiles and GM controls for private rolls.",
-  "version": "1.5.0",
+  "version": "2.0.0",
   "socket": true,
   "url": "https://github.com/MotoMoto1234/crit-happens",
   "manifest": "https://github.com/MotoMoto1234/crit-happens/releases/latest/download/module.json",
-  "download": "https://github.com/MotoMoto1234/crit-happens/releases/download/v1.5.0/module.zip",
+  "download": "https://github.com/MotoMoto1234/crit-happens/releases/download/v2.0.0/module.zip",
   "compatibility": {
-    "minimum": "13",
-    "verified": "13.351",
-    "maximum": "13"
+    "minimum": "14.371",
+    "verified": "14.371",
+    "maximum": "14"
   },
   "esmodules": ["scripts/main.js"]
 }
