@@ -1,6 +1,6 @@
 # Crit Happens
 
-[![Crit Happens 1.5.0](https://img.shields.io/badge/Crit%20Happens-1.5.0-435D8C?style=for-the-badge)](https://github.com/MotoMoto1234/crit-happens/releases/tag/v1.5.0)
+[![Crit Happens 1.6.0](https://img.shields.io/badge/Crit%20Happens-1.6.0-435D8C?style=for-the-badge)](https://github.com/MotoMoto1234/crit-happens/releases/tag/v1.6.0)
 [![Foundry VTT 13.351](https://img.shields.io/badge/Foundry%20VTT-13.351-287D3C?style=for-the-badge&logo=foundryvirtualtabletop&logoColor=white)](#compatibility)
 
 [![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/motomoto0295)
@@ -9,7 +9,7 @@
 > **My release-testing pledge**  
 > I test every build in my live Foundry games before releasing it. Hotfixes are the only exception. This pledge applies to all of my Foundry modules.
 
-Crit Happens plays player or character sounds for a natural 1 or 20 on a d20 and a natural 100 on a d100.
+Crit Happens plays player or character sounds for a natural 1 or 20 on a d20 and a natural 100 on a d100. Characters can also have sounds for initiative and D&D 5e HP changes.
 
 ## Compatibility
 
@@ -37,8 +37,33 @@ The GM sets **Per-character sounds** to **Off** (default), **PCs only**, or **PC
 
 For each result, an owner can choose **Use player setting**, **Custom sound**, or **Silent**. The choices are saved on the world Actor and shared by its owners and tokens, including unlinked copies. A roll with no eligible chat speaker uses the roller's client settings. Volume and listener mute are still client settings.
 
+### Character events
+
+Use the same speaker icon and scroll to **Character events**. Each field accepts a sound path or URL. Blank fields skip the event unless the GM has set a default for 1 HP.
+
+- **Rolls initiative** plays once for a public initiative roll marked by Foundry in chat. A configured initiative sound takes priority over a natural 1 or 20. If blank, normal dice sounds still apply. Editing the initiative number by hand does not trigger a sound. Private rolls keep their existing dice and privacy rules.
+- **Drops to 0 HP** plays when positive HP reaches zero.
+- **Regains HP from 0** plays when HP rises from zero to any positive value.
+- **Lands on exactly 1 HP** plays when HP changes to 1.
+- **Drops below half HP** plays when HP falls from at least half to strictly below half the effective maximum. With 20 maximum HP, dropping to 10 stays quiet and dropping from 10 to 9 triggers. Further damage below half does not repeat this sound.
+
+Each listener hears public initiative sounds one at a time in the order they arrive. This includes natural 1 and 20 sounds used for initiative when the character has no initiative sound. The order can differ between listeners. Short clips keep the queue moving. Muting clears the queue for that listener. HP changes and other rolls still play immediately.
+
+The four HP events use D&D 5e's current HP, excluding temporary HP. Only the first matching HP event with a sound plays, in the order above. Healing from 0 to 1 plays the recovery sound if set, otherwise the 1 HP sound if set. Manual HP edits count. Hidden unlinked tokens skip HP sounds.
+
+## GM hotbar stop button
+
+Create a **Script** macro named **Stop Crit Happens Sounds** and drag it to your hotbar.
+
+```js
+await game.modules.get("crit-happens").api.stopAllSounds();
+```
+
+One click stops Crit Happens audio on all connected clients, cancels pending playback, and clears the initiative queue. The next event plays normally. Music, ambient sounds, other modules, and personal mute settings are unaffected. The GM needs permission to modify world settings. All connected clients need the updated module loaded.
+
 ## GM settings
 
+- In D&D 5e, **Default 1 HP sound for NPCs and PCs** applies to both NPCs and PCs, even without a sound profile. An enabled character's own 1 HP sound overrides it. The default still works when **Per-character sounds** is off or limited to PCs. Clear the GM field to disable the fallback.
 - Enable **Mute blind, GM, and obscured rolls** to silence Crit Happens for those rolls across the world. This setting takes precedence over the replacement sound.
 - Set **Replacement sound for blind, GM, and obscured rolls** to play the same sound for either a natural 1 or a natural 20 on a d20. It plays once per chat message, even if several d20s qualify. Everyone with Crit Happens unmuted can hear it.
 - d100 results are always silent on blind, GM, and obscured rolls.
@@ -48,20 +73,20 @@ For each result, an owner can choose **Use player setting**, **Custom sound**, o
 ## Behavior
 
 - Personal sounds, volume, and mute are client scoped. They do not follow an account between devices, and accounts sharing the same browser storage share these settings.
-- Only the rolling player's client initiates playback, broadcasting the selected filepath and volume through the module's socket. All unmuted clients hear the selected sound, including the roller.
+- Only the client that rolls or applies the HP change initiates playback, broadcasting the selected filepath and its volume through the module's socket. All unmuted clients hear the selected sound, including the sender.
 - Enable **Mute Crit Happens on this client** in Module Settings to silence this module for yourself. This includes your own rolls and other players' rolls, stops currently playing module sounds, and cancels pending module playback. Your rolls still broadcast your configured sounds to other players. Other Foundry audio is unaffected. The toggle is saved for this browser/client and defaults to off.
 - Each listener's Interface volume still applies. Sound files must be accessible to all listeners.
 - Checks individual active die results, ignoring modifiers to the total. A d20 showing 19 with +1 does not trigger; a d20 showing 20 with -1 does.
 - Discarded and rerolled results do not trigger, including a discarded 20 with disadvantage.
 - Plays each matching sound category once per chat message. A message containing both a natural 1 and a natural 20 plays both configured sounds; sounds may overlap. Repeated results in the same category do not repeat the sound. Also handles rolls added by the originating client to a newly created message during the session, including a newly matching category.
 - Loading chat history or editing an old message from an earlier session does not trigger.
-- Requires structured dice in a ChatMessage. Rolls never posted to chat, plain text/inline results without message roll data, and rolls created on another user's behalf by a different client are not covered.
+- Roll sounds require structured rolls in a ChatMessage. Rolls never posted to chat, plain text/inline results without message roll data, and rolls created on another user's behalf by a different client are not covered.
 - Plays when the chat roll arrives; it does not wait for third-party dice animations.
 - A blank player filepath disables that category when using player settings. A natural 1 means 1 on a d20, and a 1 on a d100 or another die stays silent.
 
 ## Validation
 
-Core settings, chat hooks, and sheet APIs were checked against the supplied source. Automated tests cover Actor sound selection, sheet controls and permissions, private rolls, roll updates, and multiple clients receiving one broadcast. Live Foundry sheet and audio testing is still required.
+Automated tests cover Actor sound selection, sheet controls and permissions, private rolls, roll updates, HP thresholds, and queued initiative sounds. In an isolated Foundry 13.351 world with D&D 5e 5.2.5, tests verified sheet saves, sequential initiative playback, the GM's 1 HP fallback, batch updates, and an unlinked token. The GM hotbar macro stopped playback on both GM and player clients while unrelated audio continued.
 
 ## License
 
