@@ -3,7 +3,7 @@ let observedMessages = new WeakMap();
 let soundedMessages = new WeakMap();
 let receivedEvents = new Set();
 let activeSounds = new Set();
-let initiativeQueue = [];
+let combatQueue = [];
 let soundEditors = new WeakMap();
 let tidyApi;
 let playbackGeneration = 0;
@@ -18,6 +18,7 @@ let triggers = [
   { key: "natural100Sound", name: "Natural 100 sound (d100)", faces: 100, result: 100 }
 ];
 let initiativeSound = { key: "initiativeSound", name: "Rolls initiative" };
+let combatExitSound = { key: "combatExitSound", name: "Leaves combat" };
 let hpSounds = [
   { key: "zeroHpSound", name: "Drops to 0 HP", matches: (before, after) => before > 0 && after === 0 },
   { key: "reviveSound", name: "Regains HP from 0", matches: (before, after) => before === 0 && after > 0 },
@@ -128,7 +129,7 @@ async function stopAllSounds() {
 
 async function stopPlayback() {
   playbackGeneration++;
-  initiativeQueue.length = 0;
+  combatQueue.length = 0;
   let sounds = [...activeSounds];
   activeSounds.clear();
   await Promise.allSettled(sounds.map(sound => sound.stop()));
@@ -178,7 +179,8 @@ function openSoundEditor(sheetActor) {
   }
 
   let originalSounds = { ...actor.getFlag(MODULE_ID, "actorSounds") };
-  let events = game.system.id === "dnd5e" ? [initiativeSound, ...hpSounds] : [initiativeSound];
+  let events = [initiativeSound, combatExitSound];
+  if (game.system.id === "dnd5e") events.push(...hpSounds);
   let content = document.createElement("div");
   let rollFields = triggers.map(({ key, name }) => {
     let src = typeof originalSounds[key] === "string" ? originalSounds[key] : undefined;
@@ -203,7 +205,7 @@ function openSoundEditor(sheetActor) {
     ${rollFields}
     <fieldset>
       <legend>Character events</legend>
-      <p class="hint">Initiative takes priority over natural rolls.${events.length > 1 ? " Each HP change plays the first matching sound below. A blank 1 HP field uses the GM's default if set." : ""}</p>
+      <p class="hint">Initiative takes priority over natural rolls. Leaves combat plays on removal or when the encounter ends.${game.system.id === "dnd5e" ? " Each HP change plays the first matching sound below. A blank 1 HP field uses the GM's default if set." : ""}</p>
       ${eventFields}
     </fieldset>
   </div>`;
@@ -308,7 +310,7 @@ async function receiveSound(data) {
   receivedEvents.add(data.id);
   if (receivedEvents.size > 1000) receivedEvents.delete(receivedEvents.values().next().value);
   if (game.settings.get(MODULE_ID, "muteSounds")) return;
-  if (data.initiative === true && initiativeQueue.push(data) > 1) return;
+  if ((data.initiative === true || data.combatExit === true) && combatQueue.push(data) > 1) return;
   return playSound(data);
 }
 
@@ -317,9 +319,9 @@ async function playSound(data) {
   let generation = playbackGeneration;
   let finish = () => {
     activeSounds.delete(sound);
-    if (initiativeQueue[0] !== data) return;
-    initiativeQueue.shift();
-    if (initiativeQueue.length) playSound(initiativeQueue[0]);
+    if (combatQueue[0] !== data) return;
+    combatQueue.shift();
+    if (combatQueue.length) playSound(combatQueue[0]);
   };
   try {
     sound = game.audio.create({ src: data.src, context: game.audio.interface, singleton: false });
@@ -353,10 +355,11 @@ function isPrivateRoll(message, rollMode) {
   return message.whisper.length > 0 && message.whisper.every(id => game.users.get(id)?.isGM);
 }
 
-async function broadcastSound(src, volume, initiative = false) {
+async function broadcastSound(src, volume, { initiative, combatExit } = {}) {
   try {
     let data = { id: foundry.utils.randomID(), src, volume };
     if (initiative) data.initiative = true;
+    if (combatExit) data.combatExit = true;
     game.socket.emit(SOCKET, data);
     await receiveSound(data);
   } catch (error) {
@@ -364,6 +367,22 @@ async function broadcastSound(src, volume, initiative = false) {
     ui.notifications.warn("Crit Happens: Could not broadcast the sound.");
   }
 }
+
+function playCombatExits(combatants, userId) {
+  if (userId !== game.user.id) return;
+  let mode = game.settings.get(MODULE_ID, "actorSoundMode");
+  if (mode === "off") return;
+  let volume = game.settings.get(MODULE_ID, "volume");
+  for (let combatant of combatants) {
+    if (combatant.hidden || combatant.token?.hidden) continue;
+    let src = getActorSounds(combatant.actor, mode)?.[combatExitSound.key];
+    if (typeof src !== "string" || !src.trim()) continue;
+    broadcastSound(src.trim(), volume, { combatExit: true });
+  }
+}
+
+Hooks.on("deleteCombatant", (combatant, options, userId) => playCombatExits([combatant], userId));
+Hooks.on("deleteCombat", (combat, options, userId) => playCombatExits(combat.combatants, userId));
 
 Hooks.on("preUpdateActor", (actor, changes, options, userId) => {
   if (changes.system?.attributes?.hp?.value === undefined || userId !== game.user.id
@@ -416,7 +435,7 @@ async function playForMessage(message, rollMode) {
     let src = actorSounds[initiativeSound.key];
     if (typeof src === "string" && src.trim() && !sounded.size) {
       sounded.add(initiativeSound.key);
-      return broadcastSound(src.trim(), game.settings.get(MODULE_ID, "volume"), true);
+      return broadcastSound(src.trim(), game.settings.get(MODULE_ID, "volume"), { initiative });
     }
   }
   let stopId = lastStopId;
@@ -429,7 +448,7 @@ async function playForMessage(message, rollMode) {
     if (!src) continue;
     sounded.add(trigger.key);
 
-    await broadcastSound(src, game.settings.get(MODULE_ID, "volume"), initiative);
+    await broadcastSound(src, game.settings.get(MODULE_ID, "volume"), { initiative });
   }
 }
 

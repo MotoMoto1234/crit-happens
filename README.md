@@ -1,6 +1,6 @@
 # Crit Happens
 
-[![Crit Happens 1.6.0](https://img.shields.io/badge/Crit%20Happens-1.6.0-435D8C?style=for-the-badge)](https://github.com/MotoMoto1234/crit-happens/releases/tag/v1.6.0)
+[![Crit Happens 1.7.0](https://img.shields.io/badge/Crit%20Happens-1.7.0-435D8C?style=for-the-badge)](https://github.com/MotoMoto1234/crit-happens/releases/tag/v1.7.0)
 [![Foundry VTT 13.351](https://img.shields.io/badge/Foundry%20VTT-13.351-287D3C?style=for-the-badge&logo=foundryvirtualtabletop&logoColor=white)](#compatibility)
 
 [![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/motomoto0295)
@@ -9,7 +9,7 @@
 > **My release-testing pledge**  
 > I test every build in my live Foundry games before releasing it. Hotfixes are the only exception. This pledge applies to all of my Foundry modules.
 
-Crit Happens plays player or character sounds for a natural 1 or 20 on a d20 and a natural 100 on a d100. Characters can also have sounds for initiative and D&D 5e HP changes.
+Crit Happens plays player or character sounds for a natural 1 or 20 on a d20 and a natural 100 on a d100. Characters can also have sounds for rolling initiative, leaving combat, and D&D 5e HP changes.
 
 ## Compatibility
 
@@ -42,12 +42,13 @@ For each result, an owner can choose **Use player setting**, **Custom sound**, o
 Use the same speaker icon and scroll to **Character events**. Each field accepts a sound path or URL. Blank fields skip the event unless the GM has set a default for 1 HP.
 
 - **Rolls initiative** plays once for a public initiative roll marked by Foundry in chat. A configured initiative sound takes priority over a natural 1 or 20. If blank, normal dice sounds still apply. Editing the initiative number by hand does not trigger a sound. Private rolls keep their existing dice and privacy rules.
+- **Leaves combat** plays when the character is removed from the combat tracker. Ending the encounter plays each remaining combatant's configured sound once. Hidden combatants and hidden tokens stay silent. Marking a character defeated or ending their turn does not trigger this sound.
 - **Drops to 0 HP** plays when positive HP reaches zero.
 - **Regains HP from 0** plays when HP rises from zero to any positive value.
 - **Lands on exactly 1 HP** plays when HP changes to 1.
 - **Drops below half HP** plays when HP falls from at least half to strictly below half the effective maximum. With 20 maximum HP, dropping to 10 stays quiet and dropping from 10 to 9 triggers. Further damage below half does not repeat this sound.
 
-Each listener hears public initiative sounds one at a time in the order they arrive. This includes natural 1 and 20 sounds used for initiative when the character has no initiative sound. The order can differ between listeners. Short clips keep the queue moving. Muting clears the queue for that listener. HP changes and other rolls still play immediately.
+Each listener hears public initiative and combat exit sounds one at a time in the order they arrive. This includes natural 1 and 20 sounds used for initiative when the character has no initiative sound. The order can differ between listeners. Short clips keep the queue moving. Muting clears the queue for that listener. HP changes and other rolls still play immediately.
 
 The four HP events use D&D 5e's current HP, excluding temporary HP. Only the first matching HP event with a sound plays, in the order above. Healing from 0 to 1 plays the recovery sound if set, otherwise the 1 HP sound if set. Manual HP edits count. Hidden unlinked tokens skip HP sounds.
 
@@ -59,7 +60,7 @@ Create a **Script** macro named **Stop Crit Happens Sounds** and drag it to your
 await game.modules.get("crit-happens").api.stopAllSounds();
 ```
 
-One click stops Crit Happens audio on all connected clients, cancels pending playback, and clears the initiative queue. The next event plays normally. Music, ambient sounds, other modules, and personal mute settings are unaffected. The GM needs permission to modify world settings. All connected clients need the updated module loaded.
+One click stops Crit Happens audio on all connected clients, cancels pending playback, and clears queued initiative and combat exit sounds. The next event plays normally. Music, ambient sounds, other modules, and personal mute settings are unaffected. The GM needs permission to modify world settings. All connected clients need the updated module loaded.
 
 ## GM settings
 
@@ -73,7 +74,7 @@ One click stops Crit Happens audio on all connected clients, cancels pending pla
 ## Behavior
 
 - Personal sounds, volume, and mute are client scoped. They do not follow an account between devices, and accounts sharing the same browser storage share these settings.
-- Only the client that rolls or applies the HP change initiates playback, broadcasting the selected filepath and its volume through the module's socket. All unmuted clients hear the selected sound, including the sender.
+- The client that rolls, changes HP, removes a combatant, or ends the encounter broadcasts the selected filepath and volume through the module's socket. All unmuted clients hear the selected sound, including the sender.
 - Enable **Mute Crit Happens on this client** in Module Settings to silence this module for yourself. This includes your own rolls and other players' rolls, stops currently playing module sounds, and cancels pending module playback. Your rolls still broadcast your configured sounds to other players. Other Foundry audio is unaffected. The toggle is saved for this browser/client and defaults to off.
 - Each listener's Interface volume still applies. Sound files must be accessible to all listeners.
 - Checks individual active die results, ignoring modifiers to the total. A d20 showing 19 with +1 does not trigger; a d20 showing 20 with -1 does.
@@ -86,7 +87,7 @@ One click stops Crit Happens audio on all connected clients, cancels pending pla
 
 ## Validation
 
-Automated tests cover Actor sound selection, sheet controls and permissions, private rolls, roll updates, HP thresholds, and queued initiative sounds. In an isolated Foundry 13.351 world with D&D 5e 5.2.5, tests verified sheet saves, sequential initiative playback, the GM's 1 HP fallback, batch updates, and an unlinked token. The GM hotbar macro stopped playback on both GM and player clients while unrelated audio continued.
+Automated tests cover Actor sound selection, sheet controls and permissions, private rolls, roll updates, HP thresholds, and queued initiative and combat exit sounds. In an isolated Foundry 13.351 world with D&D 5e 5.2.5, tests verified sheet saves, sequential initiative playback, the GM's 1 HP fallback, batch updates, and an unlinked token. GM and player clients played the same exit sounds on individual removal and encounter end, skipping a hidden combatant. The GM hotbar macro stopped playback on both clients while unrelated audio continued.
 
 ## License
 
