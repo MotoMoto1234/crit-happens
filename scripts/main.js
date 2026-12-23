@@ -72,6 +72,22 @@ Hooks.once("init", () => {
 });
 
 Hooks.once("setup", () => {
+  game.settings.register(MODULE_ID, "criticalShake", {
+    name: "Shake the screen on critical hits",
+    hint: "Shake the canvas for one second on public critical hits for everyone viewing the same scene. Requires Midi-QOL and Sequencer. Each player can opt out.",
+    scope: "world",
+    config: game.user.isGM,
+    type: Boolean,
+    default: false
+  });
+  game.settings.register(MODULE_ID, "disableCriticalShake", {
+    name: "Disable critical hit shake on this client",
+    hint: "Keep your screen still when the GM enables critical hit shake. This does not affect sounds or other players.",
+    scope: "client",
+    config: true,
+    type: Boolean,
+    default: false
+  });
   game.settings.register(MODULE_ID, "actorSoundMode", {
     name: "Per-character sounds",
     hint: "Let owners set sounds on individual character sheets. PCs and NPCs also enables sound profiles on NPC sheets.",
@@ -111,7 +127,7 @@ Hooks.once("setup", () => {
 
 Hooks.once("ready", () => {
   game.modules.get(MODULE_ID).api = { stopAllSounds };
-  game.socket.on(SOCKET, receiveSound);
+  game.socket.on(SOCKET, receiveEvent);
 });
 
 async function stopAllSounds() {
@@ -304,11 +320,54 @@ Hooks.on("renderActorSheetV2", (app, element) => {
   else header.append(button);
 });
 
-async function receiveSound(data) {
-  if (!data || typeof data.id !== "string" || typeof data.src !== "string"
-    || !Number.isFinite(data.volume) || receivedEvents.has(data.id)) return;
+function criticalShakeEnabled() {
+  return game.settings.get(MODULE_ID, "criticalShake") && game.modules.get("midi-qol")?.active
+    && game.modules.get("sequencer")?.active && typeof Sequence === "function";
+}
+
+Hooks.on("midi-qol.AttackRollComplete", workflow => {
+  if (!criticalShakeEnabled() || !workflow.isCritical || workflow.aborted) return;
+  let card = workflow.chatCard;
+  let settings = MidiQOL.configSettings();
+  if (workflow.whisperAttackCard || settings.autoCheckHit === "gmOnly" || card?.blind
+    || card?.whisper?.length || card?.flags?.["midi-qol"]?.obscureRoll
+    || game.settings.get("core", "rollMode") !== CONST.DICE_ROLL_MODES.PUBLIC) return;
+  if ((card?.author?.isGM ?? game.user.isGM) && ["hitMiss", "hidden"].includes(settings.gmAttackDisplay)) return;
+  let sceneId = workflow.token?.document?.parent?.id ?? card?.speaker?.scene ?? game.user.viewedScene;
+  if (!sceneId) return;
+  let data = { id: foundry.utils.randomID(), type: "criticalShake", sceneId };
+  game.socket.emit(SOCKET, data);
+  receiveEvent(data);
+});
+
+async function playCriticalShake(sceneId) {
+  if (!criticalShakeEnabled() || !globalThis.canvas?.ready || canvas.scene?.id !== sceneId || canvas.photosensitiveMode
+    || game.settings.get(MODULE_ID, "disableCriticalShake")) return;
+  try {
+    await new Sequence()
+      .wait(250)
+      .canvasPan()
+      .playIf(() => canvas.ready && canvas.scene?.id === sceneId)
+      .shake({
+        duration: 1000,
+        strength: 100,
+        frequency: 25,
+        fadeInDuration: 250,
+        fadeOutDuration: 500
+      })
+      .play({ local: true });
+  } catch (error) {
+    console.error(`${MODULE_ID} | Could not play critical hit shake.`, error);
+  }
+}
+
+async function receiveEvent(data) {
+  if (!data || typeof data.id !== "string" || receivedEvents.has(data.id)) return;
+  if (data.type === "criticalShake" ? typeof data.sceneId !== "string"
+    : typeof data.src !== "string" || !Number.isFinite(data.volume)) return;
   receivedEvents.add(data.id);
   if (receivedEvents.size > 1000) receivedEvents.delete(receivedEvents.values().next().value);
+  if (data.type === "criticalShake") return playCriticalShake(data.sceneId);
   if (game.settings.get(MODULE_ID, "muteSounds")) return;
   if ((data.initiative === true || data.combatExit === true) && combatQueue.push(data) > 1) return;
   return playSound(data);
@@ -361,7 +420,7 @@ async function broadcastSound(src, volume, { initiative, combatExit } = {}) {
     if (initiative) data.initiative = true;
     if (combatExit) data.combatExit = true;
     game.socket.emit(SOCKET, data);
-    await receiveSound(data);
+    await receiveEvent(data);
   } catch (error) {
     console.error(`${MODULE_ID} | Could not broadcast the configured sound.`, error);
     ui.notifications.warn("Crit Happens: Could not broadcast the sound.");

@@ -1,6 +1,6 @@
 # Crit Happens
 
-[![Crit Happens 1.7.0](https://img.shields.io/badge/Crit%20Happens-1.7.0-435D8C?style=for-the-badge)](https://github.com/MotoMoto1234/crit-happens/releases/tag/v1.7.0)
+[![Crit Happens 1.8.0](https://img.shields.io/badge/Crit%20Happens-1.8.0-435D8C?style=for-the-badge)](https://github.com/MotoMoto1234/crit-happens/releases/tag/v1.8.0)
 [![Foundry VTT 13.351](https://img.shields.io/badge/Foundry%20VTT-13.351-287D3C?style=for-the-badge&logo=foundryvirtualtabletop&logoColor=white)](#compatibility)
 
 [![Buy me a coffee on Ko-fi](https://img.shields.io/badge/Buy%20me%20a%20coffee-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/motomoto0295)
@@ -9,11 +9,11 @@
 > **My release-testing pledge**  
 > I test every build in my live Foundry games before releasing it. Hotfixes are the only exception. This pledge applies to all of my Foundry modules.
 
-Crit Happens plays player or character sounds for a natural 1 or 20 on a d20 and a natural 100 on a d100. Characters can also have sounds for rolling initiative, leaving combat, and D&D 5e HP changes.
+Crit Happens plays player or character sounds for a natural 1 or 20 on a d20 and a natural 100 on a d100. Characters can also have sounds for rolling initiative, leaving combat, and D&D 5e HP changes. GMs can enable [screen shake on critical hits](#critical-hit-shake).
 
 ## Compatibility
 
-Works with Foundry VTT v13 and was checked against the 13.351 source. It works across game systems and requires no other modules. Detection of obscured rolls uses the card flag from Midi-QOL, checked against 13.0.74.
+Works with Foundry VTT v13 and was checked against the 13.351 source. Sounds work across game systems without additional modules. Detection of obscured rolls uses the card flag from Midi-QOL, checked against 13.0.74. Optional critical hit shake requires Midi-QOL and Sequencer.
 
 Per-character sound editing supports the standard D&D 5e 5.2.5 PC and NPC sheets and the optional Tidy 5e Sheets 12.5.5 integration.
 
@@ -30,6 +30,14 @@ Alternatively, install manually:
 1. Extract the release ZIP into your Foundry User Data `Data/modules` directory. The result should be `Data/modules/crit-happens/module.json`.
 2. Restart Foundry and enable **Crit Happens** in your world's Manage Modules screen.
 3. Each player opens **Configure Settings → Module Settings → Crit Happens**, sets **Natural 1 sound (d20)**, **Natural 20 sound (d20)**, and **Natural 100 sound (d100)**, and saves. Use a path such as `sounds/victory.ogg` or an accessible audio URL. The file must be hosted where Foundry can load it; a Windows drive filepath will not work. File browsing requires the appropriate Foundry permission; a player can paste a path provided by the GM.
+
+## Critical hit shake
+
+With **Midi-QOL** and **Sequencer** active, the GM can enable **Configure Settings → Module Settings → Crit Happens → Shake the screen on critical hits**. It defaults to off. Disable any world script that already shakes the screen on critical hits to avoid playing the effect twice.
+
+On a public critical hit, the canvas shakes for one second after a 250 ms delay for everyone viewing the attack's scene. Crit Happens uses Midi-QOL's critical result, including expanded critical ranges. Natural 20s on checks and saves do not trigger it. Private, whispered and obscured rolls are skipped, as are GM attacks when Midi-QOL hides the critical result.
+
+Enable **Disable critical hit shake on this client** to keep your own screen still. Foundry's Photosensitive Mode also prevents the shake. Sound settings and the GM's stop sounds macro work independently.
 
 ## Character sounds
 
@@ -86,6 +94,8 @@ One click stops Crit Happens audio on all connected clients, cancels pending pla
 - A blank player filepath disables that category when using player settings. A natural 1 means 1 on a d20, and a 1 on a d100 or another die stays silent.
 
 ## Validation
+
+In an isolated Foundry 13.351 world with D&D 5e 5.2.5, Midi-QOL 13.0.74 and Sequencer 4.0.1, an attack that scored a critical hit on a 19 shook the GM and player screens once each. A separate test confirmed that opting out on the player's client kept only that screen still.
 
 Automated tests cover Actor sound selection, sheet controls and permissions, private rolls, roll updates, HP thresholds, and queued initiative and combat exit sounds. In an isolated Foundry 13.351 world with D&D 5e 5.2.5, tests verified sheet saves, sequential initiative playback, the GM's 1 HP fallback, batch updates, and an unlinked token. GM and player clients played the same exit sounds on individual removal and encounter end, skipping a hidden combatant. The GM hotbar macro stopped playback on both clients while unrelated audio continued.
 
